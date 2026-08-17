@@ -118,6 +118,43 @@ ispositive(x) = x > 0
         @test testscalar(log2, 3.0, 0.2; filter=ispositive)
     end
 
+    @testset "elementary functions" begin
+        # For a κ3 = 0, err = 0 input, `gmap`'s outputs are exact functions of the
+        # first four derivatives, so ForwardDiff validates the hand-written
+        # derivative closures directly.
+        D(f) = x -> ForwardDiff.derivative(f, x)
+        for (f, c) in ((atan, 0.7), (atan, -1.2), (tan, 0.7), (sinh, 0.8), (cosh, 0.8),
+                       (tanh, 0.6), (tanh, -0.5), (asinh, 0.9), (acosh, 1.7),
+                       (atanh, 0.4), (asin, 0.3), (acos, 0.3), (cbrt, 1.3), (cbrt, -2.0))
+            σ = 0.1
+            g = f(GVar(c, σ))
+            f1, f2, f3, f4 = D(f)(c), D(D(f))(c), D(D(D(f)))(c), D(D(D(D(f))))(c)
+            σ2 = σ^2
+            @test g.center ≈ f(c) + f2*σ2/2  rtol=1e-8
+            @test g.σ ≈ sqrt(f1^2*σ2 + f2^2*σ2^2/2 + f1*f3*σ2^2)  rtol=1e-8
+            @test g.κ3 ≈ 3*f1^2*f2*σ2^2 + f2^3*σ2^3  rtol=1e-8
+            @test g.err ≈ abs(f4)*σ2^2/8  rtol=1e-8
+        end
+
+        # Sampled moments confirm the propagation end to end.
+        @test testscalar(atan, 0.7, 0.1)
+        @test testscalar(tanh, 0.6, 0.1)
+        @test testscalar(sinh, 0.8, 0.1)
+        @test testscalar(cbrt, 1.3, 0.1)
+        @test testscalar(asin, 0.3, 0.05)
+
+        # Constant shifts are exact, so these coincide with `exp` and `log`.
+        a = 0.4 ± 0.1
+        @test expm1(a) ⩪ exp(a) - 1
+        @test rad(expm1(a)) == rad(exp(a))
+        @test log1p(a) ⩪ log(a + 1)
+        @test rad(log1p(a)) == rad(log(a + 1))
+
+        # Type is preserved for narrower floats.
+        @test atan(GVar(1.0f0, 0.5f0)) isa GVar{Float32}
+        @test cbrt(GVar(2.0f0, 0.2f0)) isa GVar{Float32}
+    end
+
     # x^p is a polynomial, so the Gaussian moments terminate: mean, variance and
     # third cumulant are all exact.
     @testset "exact moments of integer powers" begin
