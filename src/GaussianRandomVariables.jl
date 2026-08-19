@@ -6,6 +6,7 @@ using ThickNumbers
 import Base: +, -, *, /, //, ^, inv
 import Base: abs, abs2, max, min, sqrt
 import Base: log, log2, log10, exp, exp2, exp10, sin, cos, sincos
+import Base: atan, tan, sinh, cosh, tanh, asinh, acosh, atanh, asin, acos, cbrt, expm1, log1p
 
 export GVar, ±
 export skewness, moment_error, distrust
@@ -463,5 +464,54 @@ function cos(a::GVar{<:AbstractFloat})
 end
 
 sincos(a::GVar) = (sin(a), cos(a))
+
+atan(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(atan, x -> 1/(1 + x^2), x -> -2x/(1 + x^2)^2,
+                          x -> (6x^2 - 2)/(1 + x^2)^3, x -> 24x*(1 - x^2)/(1 + x^2)^4, a)
+
+tan(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(tan,
+                          x -> 1 + tan(x)^2,
+                          x -> (t = tan(x); 2t*(1 + t^2)),
+                          x -> (t = tan(x); (1 + t^2)*(6t^2 + 2)),
+                          x -> (t = tan(x); t*(1 + t^2)*(24t^2 + 16)), a)
+
+sinh(a::GVar{<:AbstractFloat}) = isempty(a) ? a : gmap(sinh, cosh, sinh, cosh, sinh, a)
+cosh(a::GVar{<:AbstractFloat}) = isempty(a) ? a : gmap(cosh, sinh, cosh, sinh, cosh, a)
+
+tanh(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(tanh,
+                          x -> 1 - tanh(x)^2,
+                          x -> (t = tanh(x); -2t*(1 - t^2)),
+                          x -> (t = tanh(x); (1 - t^2)*(6t^2 - 2)),
+                          x -> (t = tanh(x); t*(1 - t^2)*(16 - 24t^2)), a)
+
+asinh(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(asinh, x -> 1/sqrt(1 + x^2), x -> -x/sqrt((1 + x^2)^3),
+                          x -> (2x^2 - 1)/sqrt((1 + x^2)^5), x -> (9x - 6x^3)/sqrt((1 + x^2)^7), a)
+
+acosh(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(acosh, x -> 1/sqrt(x^2 - 1), x -> -x/sqrt((x^2 - 1)^3),
+                          x -> (2x^2 + 1)/sqrt((x^2 - 1)^5), x -> -(9x + 6x^3)/sqrt((x^2 - 1)^7), a)
+
+atanh(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(atanh, x -> 1/(1 - x^2), x -> 2x/(1 - x^2)^2,
+                          x -> (6x^2 + 2)/(1 - x^2)^3, x -> 24x*(1 + x^2)/(1 - x^2)^4, a)
+
+asin(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(asin, x -> 1/sqrt(1 - x^2), x -> x/sqrt((1 - x^2)^3),
+                          x -> (1 + 2x^2)/sqrt((1 - x^2)^5), x -> (9x + 6x^3)/sqrt((1 - x^2)^7), a)
+
+acos(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(acos, x -> -1/sqrt(1 - x^2), x -> -x/sqrt((1 - x^2)^3),
+                          x -> -(1 + 2x^2)/sqrt((1 - x^2)^5), x -> -(9x + 6x^3)/sqrt((1 - x^2)^7), a)
+
+cbrt(a::GVar{<:AbstractFloat}) =
+    isempty(a) ? a : gmap(cbrt, x -> 1/(3*cbrt(x)^2), x -> -2/(9*cbrt(x)^5),
+                          x -> 10/(27*cbrt(x)^8), x -> -80/(81*cbrt(x)^11), a)
+
+# Shifts by an exact constant, so these inherit `exp`'s and `log`'s treatment.
+expm1(a::GVar{<:AbstractFloat}) = exp(a) - 1
+log1p(a::GVar{<:AbstractFloat}) = log(a + 1)
 
 end # module
